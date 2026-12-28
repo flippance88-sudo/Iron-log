@@ -48,11 +48,27 @@ const exOf=k=>[...new Set([...dayList(k),...customs()])];
 let ren='';
 function logged(sets){
   return [...new Set(sets.map(s=>s.ex))].map(n=>{
-    const head=n===ren?`<div class="row">${field('rename','New name','type="text"',n)}<button class="go" data-rensave="1">Save name</button><button data-rencancel="1">Cancel</button></div>`
-      :`<p class="row" style="align-items:center"><b style="flex:3">${esc(n)}</b><button data-ren="${esc(n)}">Rename</button></p>`;
-    const rows=sets.map((x,i)=>[x,i]).filter(([x])=>x.ex===n).map(([x,i],k)=>`<li><span>Set ${k+1}: ${x.kg} kg × ${x.reps}${x.rir!==''&&x.rir!=null?' ('+esc(x.rir)+' RIR)':''}${x.pr?' · new best':''}</span><button data-del="sets" data-i="${i}" aria-label="Delete set ${k+1}">✕</button></li>`).join('');
+    const own=sets.map((x,i)=>[x,i]).filter(([x])=>x.ex===n);
+    if(n===ren)return `${field('rename','Exercise name','type="text"',n)}<label>Muscle group<select id="emus">${MUS.map(m=>`<option ${m===musOf(n)?'selected':''}>${m}</option>`).join('')}</select></label>${own.map(([x,i],k)=>`<p class="mute">Set ${k+1}</p><div class="row">${field('ek'+i,'Weight (kg)',undefined,x.kg)}${field('er'+i,'Reps',undefined,x.reps)}${field('ei'+i,'RIR',undefined,x.rir??'')}</div>`).join('')}<p class="row"><button class="go" data-rensave="1">Save changes</button><button data-rencancel="1">Cancel</button></p>`;
+    const head=`<p class="row" style="align-items:center"><b style="flex:3">${esc(n)}<br><span class="mute">${esc(musOf(n))}</span></b><button data-ren="${esc(n)}">Edit</button></p>`;
+    const rows=own.map(([x,i],k)=>`<li><span>Set ${k+1}: ${x.kg} kg × ${x.reps}${x.rir!==''&&x.rir!=null?' ('+esc(x.rir)+' RIR)':''}${x.pr?' · new best':''}</span><button data-del="sets" data-i="${i}" aria-label="Delete set ${k+1}">✕</button></li>`).join('');
     return head+'<ul>'+rows+'</ul>';
   }).join('');
+}
+function saveEdit(){
+  const from=ren,d=get(),val=id=>$('#'+id).value.trim(),to=val('rename'),m=val('emus');
+  if(!to)return say('Type the exercise name.');
+  if(to!==from&&days().some(x=>x.sets.some(y=>y.ex===to)))return say('You already have sets logged as '+to+'. Pick a different name.');
+  for(const [i,x] of d.sets.entries()){
+    if(x.ex!==from)continue;
+    if(!val('ek'+i)||!val('er'+i))return say('Every set needs a weight and reps.');
+    const kg=+val('ek'+i),reps=+val('er'+i);
+    if(kg!==x.kg||reps!==x.reps)x.pr=false;
+    Object.assign(x,{kg,reps,rir:val('ei'+i)});
+  }
+  setCfg({mus:{...cfg().mus,[from]:m}});
+  save('d-'+d.date,d);
+  rename(from,to);
 }
 function rename(from,to){
   if(!to)return say('Type the new name first.');
@@ -186,7 +202,7 @@ document.addEventListener('click',e=>{
   if(b.id=='stop'){end=0;$('#rest').hidden=true;return}
   if(a.ren){ren=a.ren;return render()}
   if(a.rencancel){ren='';return render()}
-  if(a.rensave)return rename(ren,v('rename'));
+  if(a.rensave)return saveEdit();
   if(a.rmsupp)return setCfg({supps:cfg().supps.filter((_,i)=>i!=+a.rmsupp)});
   if(a.add=='ex'||a.add=='rmex'){
     const n=a.add=='ex'?v('newex'):ex;if(!n)return say('Type the exercise name first.');
