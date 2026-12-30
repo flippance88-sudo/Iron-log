@@ -14,8 +14,8 @@ h1,h2,.big{font-family:'Barlow Condensed',sans-serif;margin:0}h1{font-size:34px;
 h2{font-size:23px;margin-bottom:10px}
 #status{font-size:13px;margin:6px 0 10px}
 nav{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px))}
-nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:none;color:var(--mute);font-size:12px;padding:6px 0;border-radius:12px}
-nav button span{font-size:21px}nav button[aria-pressed=true]{background:var(--soft);color:var(--blue)}
+nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:none;color:var(--mute);font-size:11px;padding:6px 0;border-radius:12px;min-width:0}
+nav button span{font-size:20px}nav button[aria-pressed=true]{background:var(--soft);color:var(--blue)}
 section{background:var(--card);padding:16px;border-radius:18px;margin:12px 0;box-shadow:0 1px 3px #0000001a}
 .row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1 1 90px}
 input,select,textarea,button{font:inherit;color:var(--ink);border:1px solid var(--line);border-radius:12px;background:var(--soft);min-height:44px;padding:10px 12px;min-width:0}
@@ -29,6 +29,8 @@ li button{min-height:34px;padding:4px 10px;font-size:14px}
 summary{min-height:36px}.mute{color:var(--mute)}
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tile{background:var(--soft);border-radius:14px;padding:12px}.tile small{color:var(--mute)}.tile b{display:block;font:700 30px/1.1 'Barlow Condensed',sans-serif}
 progress{width:100%;height:8px;accent-color:var(--blue)}svg{width:100%;height:130px}
+.muscle{font-size:27px;font-weight:700;color:#c2410c;text-transform:uppercase;margin:18px 0 6px}
+@media(prefers-color-scheme:dark){.muscle{color:#fb923c}}
 </style></head><body><main>
 <h1>Iron Log</h1>
 <p id="status" class="mute" role="status">Loading your log…</p>
@@ -135,7 +137,7 @@ function trend(){
 const tile=(n,v,g)=>`<div class="tile"><small>${n}</small><b>${esc(v)}</b>${g?`<small>of ${esc(g)}</small><progress max="${esc(g)}" value="${esc(v)}"></progress>`:''}</div>`;
 function summary(q){
   const t=cfg(),e=energy(),from=shift(iso(new Date()),-27),sum=(x,k)=>Math.round(x.food.reduce((a,f)=>a+(f[k]||0),0));
-  const lines=days().filter(x=>x.date>=from).map(x=>[x.date,x.bw&&x.bw+' kg',x.food.length&&sum(x,'kcal')+' kcal, '+sum(x,'p')+' g protein',x.steps&&x.steps+' steps',x.sleep&&x.sleep+' h sleep',
+  const lines=days().filter(x=>x.date>=from).map(x=>[x.date,x.bw&&x.bw+' kg',x.food.length&&sum(x,'kcal')+' kcal, '+sum(x,'p')+' g protein',x.steps&&x.steps+' steps',x.sleep&&hm(x.sleep)+' sleep',
     x.sets.map(y=>y.ex+' '+y.kg+'x'+y.reps+(y.rir!==''&&y.rir!=null?' RIR '+y.rir:'')+(y.note?' ('+y.note+')':'')).join('; ')].filter(Boolean).join(' | '));
   return `I'm a natural lifter training for muscle growth at home. Please answer my question using my log, and say if the data is too thin to judge.
 
@@ -179,12 +181,17 @@ function editForm(d){
   ${pick('escope','If you change the name, apply it to',[['one','This set only'],['day','All sets of it on this date'],['all','Every time I’ve logged it']],'day')}
   <p><button class="go" data-add="esave">Save changes</button></p><p class="row"><button data-add="ecopy">Save and duplicate</button><button data-add="ecancel">Cancel</button></p></section>`;
 }
+function spotify(){
+  const u=cfg().spotify||'',ok=u.startsWith('https://open.spotify.com/');
+  return `<section>${ok?`<a href="${esc(u)}" target="_blank" rel="noopener" style="display:block;text-align:center;background:#1db954;color:#000;font-weight:600;border-radius:12px;padding:14px;text-decoration:none">🎵 Open my gym playlist</a>`:''}
+  <details ${ok?'':'open'}><summary>${ok?'Change playlist':'Add your Spotify playlist'}</summary>${field('splink','Paste the playlist link','type="url"',u)}<p><button data-add="spot">Save link</button></p></details></section>`;
+}
 function today(d){
   const t=cfg(),sum=k=>Math.round(d.food.reduce((a,f)=>a+(f[k]||0),0));
   const li=(n,v)=>`<li><span>${n}</span><b>${esc(v)}</b></li>`,of=(v,g)=>g?v+' of '+g:v;
   const old=days().length&&(!t.backupAt||t.backupAt<shift(iso(new Date()),-14));
-  return `${old?'<section><b>Backup due.</b> Go to Progress and tap “Show my data”, then save the text somewhere safe.</section>':''}
-  <section><h2>${date()==iso(new Date())?'Today':date()}</h2><div class="tiles">${tile('Protein (g)',sum('p'),t.p)}${tile('Calories',sum('kcal'),t.kcal)}${tile('Steps',d.steps||0)}${tile('Sleep (hours)',d.sleep||0)}${tile('Water (litres)',d.water||0)}${tile('Supplements',(d.supps||[]).filter(n=>t.supps.includes(n)).length,t.supps.length)}${tile('Sets logged',d.sets.length)}${energy()?tile('Estimated TDEE',energy().tdee):''}</div>
+  return `${old?'<section><b>Backup due.</b> Go to Body and tap “Show my data”, then save the text somewhere safe.</section>':''}
+  <section><h2>${date()==iso(new Date())?'Today':date()}</h2><div class="tiles">${tile('Protein (g)',sum('p'),t.p)}${tile('Calories',sum('kcal'),t.kcal)}${tile('Steps',d.steps||0)}${tile('Sleep',hm(d.sleep))}${tile('Water (litres)',d.water||0)}${tile('Supplements',(d.supps||[]).filter(n=>t.supps.includes(n)).length,t.supps.length)}${tile('Sets logged',d.sets.length)}${energy()?tile('Estimated TDEE',energy().tdee):''}</div>
   <p>${esc([...new Set(d.sets.map(x=>x.ex))].join(', ')||'No training logged yet.')}</p></section>
   <section><h2>Goal</h2><div class="row"><label>Aim<select id="goal">${Object.entries(GOALS).map(([k,[n]])=>`<option value="${k}" ${k==(t.goal||'keep')?'selected':''}>${n}</option>`).join('')}</select></label>${field('rate','Target kg a week','type="number" step="0.05"',t.rate??GOALS[t.goal||'keep'][1])}</div><p>${trend()}</p></section>`;
 }
@@ -197,13 +204,14 @@ function sleepImport(text){
     const k=iso(new Date(y)),n=nights[k]||(nights[k]={ms:0,end:0});
     n.ms+=Math.max(0,y-Math.max(x,n.end));n.end=Math.max(n.end,y);
   });
-  Object.entries(nights).forEach(([k,n])=>docs['d-'+k]={...(docs['d-'+k]||{date:k,sets:[],food:[]}),sleep:(n.ms/36e5).toFixed(1)});
+  Object.entries(nights).forEach(([k,n])=>docs['d-'+k]={...(docs['d-'+k]||{date:k,sets:[],food:[]}),sleep:(n.ms/36e5).toFixed(4)});
   localStorage.setItem('ironlog',JSON.stringify(docs));
   return 'Imported sleep for '+Object.keys(nights).length+' days.';
 }
+const hm=h=>{const m=Math.round((+h||0)*60);return Math.floor(m/60)+' h '+m%60+' min'};
 function sleepSection(){
-  const has=x=>+x.sleep>0,avg=w=>{const v=w.filter(has);return v.length?(v.reduce((t,x)=>t+ +x.sleep,0)/v.length).toFixed(1)+' h':'–'};
-  return `<section><h2>Sleep</h2>${field('hours','Hours slept (wake-up date at the top)',undefined,get().sleep||'')}<p><button data-add="sleep">Save sleep</button></p>
+  const has=x=>+x.sleep>0,avg=w=>{const v=w.filter(has);return v.length?hm(v.reduce((t,x)=>t+ +x.sleep,0)/v.length):'–'};
+  return `<section><h2>Sleep</h2><p class="mute">Use your wake-up date at the top.</p><div class="row">${field('slh','Hours',undefined,get().sleep?Math.floor(Math.round(get().sleep*60)/60):'')}${field('slm','Minutes',undefined,get().sleep?Math.round(get().sleep*60)%60:'')}</div><p><button data-add="sleep">Save sleep</button></p>
   <p>This week’s average: <b>${avg(week(0))}</b>, last week ${avg(week(1))}</p>
   <label>Import from Samsung Health (sleep CSV)<input type="file" id="sleepcsv" accept=".csv,text/csv"></label>${chart(days().filter(has).map(x=>[x.date,+x.sleep]).slice(-30),'h')}</section>`;
 }
@@ -235,7 +243,7 @@ function measured(){
   return Math.round(eaten-(now-old)*1100);
 }
 function suggest(){
-  const e=energy();if(!e)return '<p class="mute">Add age, height and weight on Progress to get suggested targets.</p>';
+  const e=energy();if(!e)return '<p class="mute">Add age, height and weight on the Body tab to get suggested targets.</p>';
   const g=cfg().goal||'keep',m=measured(),k=Math.round(((m||e.tdee)+(cfg().rate??GOALS[g][1])*1100)/10)*10,p=Math.round(e.w*1.8);
   return `<p class="mute">${m?'Based on your real intake and weight trend: you burn about '+m+' kcal a day.':'Using the formula for now. It switches to your real trend after 10 days of food and 3 weigh-ins a week for 2 weeks.'}</p><p>Suggested: <b>${k} kcal, ${p} g protein</b></p><button data-use="${k},${p}">Use these targets</button>`;
 }
@@ -329,7 +337,7 @@ function week(back){
   const mon=shift(date(),-((new Date(date()+'T12:00').getDay()+6)%7)-7*back),to=shift(mon,6);
   return days().filter(x=>x.date>=mon&&x.date<=to);
 }
-function extra(){
+function extra(part){
   const now=week(0),old=week(1),sets=w=>w.flatMap(x=>x.sets);
   const vol=(w,m)=>sets(w).filter(x=>!m||musOf(x.ex)==m).reduce((a,x)=>a+x.kg*x.reps,0);
   const num=(w,m)=>sets(w).filter(x=>musOf(x.ex)==m).length;
@@ -339,14 +347,14 @@ function extra(){
   const names=[...new Set(sets(days()).map(x=>x.ex))];
   const best=names.map(n=>{const p=days().map(x=>Math.max(0,...x.sets.filter(y=>y.ex==n).map(e1))).filter(Boolean);return {n,b:Math.max(...p),stall:p.length>3&&Math.max(...p.slice(-3))<=Math.max(...p.slice(0,-3))}});
   const stalled=best.filter(x=>x.stall).map(x=>x.n);
-  return `<section><h2>This week’s sets and volume</h2><ul>${MUS.filter(m=>num(now,m)||num(old,m)).map(m=>row(m,num(now,m)+' sets, '+Math.round(vol(now,m))+' kg',num(old,m)+' sets')).join('')}${row('Total volume',Math.round(vol(now))+' kg',Math.round(vol(old))+' kg')}</ul></section>
-  <section><h2>Weekly averages</h2><ul>${row('Bodyweight (kg)',avg(now,x=>+x.bw),avg(old,x=>+x.bw))}${row('Protein (g)',avg(now,food('p')),avg(old,food('p')))}${row('Calories',avg(now,food('kcal')),avg(old,food('kcal')))}</ul></section>
-  <section><h2>Records (estimated 1-rep max)</h2><ul>${best.map(x=>`<li><span>${esc(x.n)}</span><b>${x.b.toFixed(1)} kg</b></li>`).join('')}</ul>${stalled.length>1?`<p>No new best in three sessions: ${esc(stalled.join(', '))}. Consider an easier deload week.</p>`:''}</section>
+  const lifting=`<section><h2>This week’s sets and volume</h2><ul>${MUS.filter(m=>num(now,m)||num(old,m)).map(m=>row(m,num(now,m)+' sets, '+Math.round(vol(now,m))+' kg',num(old,m)+' sets')).join('')}${row('Total volume',Math.round(vol(now))+' kg',Math.round(vol(old))+' kg')}</ul></section><section><h2>Records (estimated 1-rep max)</h2><ul>${best.map(x=>`<li><span>${esc(x.n)}</span><b>${x.b.toFixed(1)} kg</b></li>`).join('')}</ul>${stalled.length>1?`<p>No new best in three sessions: ${esc(stalled.join(', '))}. Consider an easier deload week.</p>`:''}</section>`;
+  const bodyPart=`<section><h2>Weekly averages</h2><ul>${row('Bodyweight (kg)',avg(now,x=>+x.bw),avg(old,x=>+x.bw))}${row('Protein (g)',avg(now,food('p')),avg(old,food('p')))}${row('Calories',avg(now,food('kcal')),avg(old,food('kcal')))}</ul></section>
   <section><h2>Measurements (cm)</h2><div class="row">${MEAS.map(([k,n])=>field('m_'+k,n,undefined,get().m?.[k]||'')).join('')}</div><p><button data-add="meas" ${ready?'':'disabled'}>Save measurements</button></p>
   <select id="mSel" aria-label="Measurement to chart">${MEAS.map(([k,n])=>`<option value="${k}" ${k==mSel?'selected':''}>${n}</option>`).join('')}</select>${chart(days().filter(x=>+x.m?.[mSel]).map(x=>[x.date,+x.m[mSel]]),'cm')}</section>
   <section><h2>Backup</h2><button data-add="file">Download backup file</button> <label>Restore from a backup file<input type="file" id="bfile" accept=".json,application/json"></label><button data-add="backup">Show my data</button><textarea id="backup" hidden readonly rows="6" style="width:100%" aria-label="Backup text"></textarea><label>Paste a backup to restore (replaces matching days)<textarea id="restore" rows="4" style="width:100%"></textarea></label><button data-add="restore">Restore backup</button></section>`;
+  return part=='body'?bodyPart:lifting;
 }
-setInterval(()=>{if(!end)return;const s=Math.ceil((end-Date.now())/1000);$('#rest b').textContent=s>0?'Rest '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0'):'Rest over. Next set.';if(s>0&&s<=10&&!lastBeep){lastBeep=1;beep(880,0.5)}if(s<=0){end=0;lastBeep=0;[0,0.35,0.7].forEach(t=>beep(1500,t<0.7?0.25:0.8,t));lock?.release();lock=null;navigator.vibrate?.(400)}},250);
+setInterval(()=>{if(!end)return;const s=Math.ceil((end-Date.now())/1000);$('#rest b').textContent=s>0?'Rest '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0'):'Rest over. Next set.';if(s>0&&s<=10&&!lastBeep){lastBeep=1;beep(880,0.5)}if(s<=0){end=0;lastBeep=0;[0,0.35,0.7].forEach(t=>beep(1500,t<0.7?0.25:0.8,t));navigator.vibrate?.(400)}},250);
 function advise(name,list){
   const sess=list.map(x=>x.sets.filter(y=>y.ex==name)).filter(a=>a.length);if(!sess.length)return null;
   const last=sess.at(-1),r=rule(name),step=+cfg().step||2.5,kg=Math.max(...last.map(x=>x.kg)),w=last.filter(x=>x.kg==kg);
@@ -355,7 +363,7 @@ function advise(name,list){
   let next=kg,why=`beat ${Math.min(...w.map(x=>x.reps))} reps on your weakest set`;
   if(w.every(x=>x.reps>=r.hi)){next=+(kg+step).toFixed(2);why=`you hit ${r.hi} on every top set, so aim for at least ${r.lo}`}
   else if(Math.max(...w.map(x=>x.reps))<r.lo){next=Math.max(0,+(kg-step).toFixed(2));why=`you were under ${r.lo} reps, so build back up`}
-  return {next,why,sets:last.length,done:last.map(x=>x.kg+'×'+x.reps).join(', '),vol:Math.round(vol(last)),
+  return {next,top:kg,why,sets:last.length,done:last.map((x,i)=>'Set '+(i+1)+': '+x.kg+'×'+x.reps).join(', '),vol:Math.round(vol(last)),
     change:before&&vol(before)?Math.round((vol(last)/vol(before)-1)*100):null,
     stall:best.length>3&&Math.max(...best.slice(-3))<=Math.max(...best.slice(0,-3))};
 }
@@ -365,8 +373,11 @@ function target(){
 }
 function nextPlan(){
   const recent=days().filter(x=>x.date>=shift(date(),-21)&&x.date<=date()),names=[...new Set(recent.flatMap(x=>x.sets.map(y=>y.ex)))];
-  return `<section><h2>Next week’s working weights</h2>${MUS.map(m=>{const g=names.filter(n=>musOf(n)==m);return g.length?`<h2 style="font-size:18px;margin-top:12px">${m}</h2><ul>${g.map(n=>{const a=advise(n,days().filter(x=>x.date<=date()));
-    return `<li style="display:block"><b>${esc(n)}: ${a.next} kg</b><br>${a.why}<br><span class="mute">Last: ${a.sets} sets, ${a.done}. Volume ${a.vol} kg${a.change==null?'':' ('+(a.change>0?'+':'')+a.change+'%)'}${a.stall?'. No new best in 3 sessions: consider an easier week.':''}</span></li>`}).join('')}</ul>`:''}).join('')||'<p>Log some sets and your plan appears here.</p>'}</section>`;
+  return `<section><h2>Next week’s working weights</h2>${MUS.map(m=>{const g=names.filter(n=>musOf(n)==m);return g.length?`<h2 class="muscle">${m}</h2><ul>${g.map(n=>{const a=advise(n,days().filter(x=>x.date<=date()));
+    const r=rule(n),[tag,col]=a.next>a.top?['▲ GO UP','#1f8a4c']:a.next<a.top?['▼ DROP','#b45309']:['= SAME WEIGHT','#2563d9'];
+    return `<li style="display:block;padding:14px 0"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>${esc(n)}</b><span style="background:${col};color:#fff;border-radius:99px;padding:2px 10px;font-size:13px;font-weight:600;white-space:nowrap">${tag}</span></div>
+    <div style="border-left:6px solid ${col};background:var(--soft);border-radius:10px;padding:8px 12px;margin:8px 0"><small class="mute">NEXT WORKING WEIGHT</small><div><span class="big" style="font-size:48px">${a.next} kg</span> <b>× ${r.lo}–${r.hi} reps</b></div></div>
+    ${a.why[0].toUpperCase()+a.why.slice(1)}.<br><small class="mute">Last: ${a.done}. Volume ${a.vol} kg${a.change==null?'':' ('+(a.change>0?'+':'')+a.change+'%)'}${a.stall?'. No new best in 3 sessions: consider an easier week.':''}</small></li>`}).join('')}</ul>`:''}).join('')||'<p>Log some sets and your plan appears here.</p>'}</section>`;
 }
 const date=()=>$('#date').value||iso(new Date());
 const get=()=>JSON.parse(JSON.stringify(docs['d-'+date()]||{date:date(),sets:[],food:[],bw:''}));
@@ -386,7 +397,7 @@ function chart(pts,unit){
   return `<svg viewBox="0 0 300 120" role="img" aria-label="Trend"><polyline fill="none" stroke="var(--blue)" stroke-width="3" points="${xy.join(' ')}"/>${xy.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="var(--blue)"/>`).join('')}</svg><p>Latest <b>${v.at(-1).toFixed(1)} ${unit}</b>, best ${Math.max(...v).toFixed(1)}, first ${v[0].toFixed(1)}</p>`;
 }
 function render(){
-  $('nav').innerHTML=['Today','Train','Core','Food','Progress','Notes'].map(t=>`<button data-tab="${t}" aria-pressed="${t==tab}"><span aria-hidden="true">${{Today:'🏠',Train:'🏋️',Core:'🧘',Food:'🍽️',Progress:'📈',Notes:'📝'}[t]}</span>${t}</button>`).join('');
+  $('nav').innerHTML=['Today','Train','Core','Food','Progress','Body','Notes'].map(t=>`<button data-tab="${t}" aria-pressed="${t==tab}"><span aria-hidden="true">${{Today:'🏠',Train:'🏋️',Core:'🧘',Food:'🍽️',Progress:'📈',Body:'⚖️',Notes:'📝'}[t]}</span>${t}</button>`).join('');
   const d=get(),off=ready?'':'disabled';let h='';
   if(tab=='Today')h=today(d)+aiSection();
   else if(tab=='Core')h=coreTab(d);
@@ -402,7 +413,7 @@ function render(){
     <div class="row">${field('kg','Weight (kg)',undefined,last?.kg??'')}${field('reps','Reps',undefined,last?.reps??'')}${field('rir','Reps in reserve')}</div>
     <label>Set type<select id="kind">${['Working','Warm-up','Drop set','Superset'].map(k=>`<option ${k==kind?'selected':''}>${k}</option>`).join('')}</select></label><p><button class="go" data-add="set" ${off}>Add set</button></p>
     ${d.warm?.length?'<p class="mute">Warm-ups (not counted)</p>'+list(d.warm,'warm',s=>`${s.ex}: ${s.kg} kg × ${s.reps}`):''}
-    ${MUS.filter(m=>d.sets.some(x=>musOf(x.ex)==m)).map(m=>`<h2 style="margin-top:12px">${m} (${d.sets.filter(x=>musOf(x.ex)==m).length} sets)</h2>`+list(d.sets,'sets',s=>`${s.ex}: ${s.kg} kg × ${s.reps}${s.rir!==''?' ('+s.rir+' RIR)':''}${s.pr?' · new best':''}${s.type?' · '+s.type:''}`,x=>musOf(x.ex)==m)).join('')}</section>
+    ${MUS.filter(m=>d.sets.some(x=>musOf(x.ex)==m)).map(m=>`<h2 class="muscle">${m} (${d.sets.filter(x=>musOf(x.ex)==m).length} sets)</h2>`+list(d.sets,'sets',s=>`Set ${d.sets.filter(y=>y.ex==s.ex).indexOf(s)+1} · ${s.ex}: ${s.kg} kg × ${s.reps}${s.rir!==''?' ('+s.rir+' RIR)':''}${s.pr?' · new best':''}${s.type?' · '+s.type:''}`,x=>musOf(x.ex)==m)).join('')}</section>
     <section><h2>Add your own exercise</h2>${field('newex','Name (added to '+esc(day)+')','type="text"')}<label>Muscle group<select id="newmus">${MUS.map(m=>`<option>${m}</option>`).join('')}</select></label><p><button data-add="ex" ${off}>Add exercise</button></p>
     <details><summary>Targets for ${esc(ex)}</summary><div class="row">${field('lo','Min reps',undefined,rule(ex).lo)}${field('hi','Max reps',undefined,rule(ex).hi)}${field('restS','Rest (seconds)',undefined,rule(ex).rest)}${field('step','Weight jump (kg)',undefined,cfg().step)}</div><p><button data-add="rules" ${off}>Save targets</button> <button data-add="rmex" ${off}>Remove this exercise</button></p></details></section>`;
   }else if(tab=='Food'){
@@ -422,7 +433,7 @@ function render(){
     ${field('meal','Save this day’s food as a meal','type="text"')}<p><button data-add="savemeal" ${off}>Save meal</button></p></section>
     <section><h2>Supplements</h2>${t.supps.map((n,i)=>`<li><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-supp="${esc(n)}" ${(d.supps||[]).includes(n)?'checked':''} ${off}>${esc(n)}</label><button data-rmsupp="${i}">Remove</button></li>`).join('')}
     ${field('supp','Supplement and dose','type="text"')}<p><button data-add="supp" ${off}>Add supplement</button></p></section>
-    <section><h2>Water and sleep</h2><div class="row">${field('water','Water (litres)',undefined,d.water||'')}${field('sleep','Sleep (hours)',undefined,d.sleep||'')}</div><p><button data-add="day" ${off}>Save day</button></p></section>
+    <section><h2>Water</h2><div class="row">${field('water','Water (litres)',undefined,d.water||'')}</div><p><button data-add="day" ${off}>Save day</button></p></section>
     <section><h2>Suggested targets</h2>${suggest()}<details><summary>Daily targets</summary>${inputs(ALL,'t_',t)}<p><button data-add="target" ${off}>Save targets</button></p></details></section>`;
     window.seen=seen;
   }else{
@@ -430,19 +441,20 @@ function render(){
     if(!names.includes(chartEx))chartEx=names[0]||'';
     const M={e1:v=>Math.max(0,...v.map(e1)),top:v=>Math.max(0,...v.map(s=>s.kg)),vol:v=>v.reduce((t,s)=>t+s.kg*s.reps,0)};
     const lifts=days().map(x=>[x.date,M[metric](x.sets.filter(s=>s.ex==chartEx))]).filter(p=>p[1]);
-    h=`<section><h2>Exercise progress</h2><select id="metric" aria-label="Chart measure">${[['e1','Estimated 1-rep max'],['top','Heaviest weight'],['vol','Session volume']].map(([k,n])=>`<option value="${k}" ${k==metric?'selected':''}>${n}</option>`).join('')}</select>${names.length?`<select id="chartEx">${names.map(n=>`<option ${n==chartEx?'selected':''}>${esc(n)}</option>`).join('')}</select>`:''}${chart(lifts,'kg')}</section>
-    <section><h2>Bodyweight</h2><div class="row">${field('bw','Weight on this date (kg)',undefined,d.bw)}<button class="go" data-add="bw" ${off}>Save weight</button></div>${chart(days().filter(x=>+x.bw).map(x=>[x.date,+x.bw]),'kg')}</section>`+stepsSection()+sleepSection()+body()+extra()+photoSection();
+    h=`<section><h2>Exercise progress</h2><select id="metric" aria-label="Chart measure">${[['e1','Estimated 1-rep max'],['top','Heaviest weight'],['vol','Session volume']].map(([k,n])=>`<option value="${k}" ${k==metric?'selected':''}>${n}</option>`).join('')}</select>${names.length?`<select id="chartEx">${names.map(n=>`<option ${n==chartEx?'selected':''}>${esc(n)}</option>`).join('')}</select>`:''}${chart(lifts,'kg')}</section>`;
+    const bodyHtml=`<section><h2>Bodyweight</h2><div class="row">${field('bw','Weight on this date (kg)',undefined,d.bw)}<button class="go" data-add="bw" ${off}>Save weight</button></div>${chart(days().filter(x=>+x.bw).map(x=>[x.date,+x.bw]),'kg')}</section>`+stepsSection()+sleepSection()+body()+extra('body')+photoSection();
+    h=tab=='Body'?bodyHtml:h+extra('lifts');
   }
   if(tab=='Progress')h=nextPlan()+h;
-  if(tab=='Train')h=editForm(d)+h;
+  if(tab=='Train')h=editForm(d)+spotify()+h;
   $('#view').innerHTML=h+(tab=='Train'?trainExtra():'');
-  if(tab=='Progress'&&window.indexedDB)photos();
+  if(tab=='Body'&&window.indexedDB)photos();
 }
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const a=b.dataset,v=id=>$('#'+id).value.trim();
   if(a.tab){tab=a.tab;return render()} if(a.day){day=a.day;return render()}
   if(!ready)return;const d=get();
-  if(b.id=='stop'){end=0;lock?.release();lock=null;$('#rest').hidden=true;return}
+  if(b.id=='stop'){end=0;$('#rest').hidden=true;return}
   if(a.rmsupp)return setCfg({supps:cfg().supps.filter((_,i)=>i!=+a.rmsupp)});
   if(a.add=='ex'||a.add=='rmex'){
     const n=a.add=='ex'?v('newex'):ex;if(!n)return say('Type the exercise name first.');
@@ -454,7 +466,7 @@ document.addEventListener('click',e=>{
     return setCfg({step:+v('step')||2.5,exs:{...cfg().exs,[ex]:{lo,hi,rest:+v('restS')||0}}})}
   if(a.add=='supp'){const n=v('supp');return n&&!cfg().supps.includes(n)?setCfg({supps:[...cfg().supps,n]}):say('Type a new supplement name.')}
   if(a.add=='backup'){const x=$('#backup');x.hidden=false;docs.settings={...docs.settings,backupAt:iso(new Date())};try{localStorage.setItem('ironlog',JSON.stringify(docs))}catch(e){}x.value=JSON.stringify(docs);x.select();navigator.clipboard?.writeText(x.value).then(()=>say('Copied. Paste it somewhere safe.'),()=>say('Select the text and copy it.'));return}
-  if(a.add=='sleep'){d.sleep=v('hours');return save('d-'+d.date,d)}
+  if(a.add=='sleep'){const h=+v('slh'),m=+v('slm');if(h<0||m<0||m>59||h*60+m>1440)return say('Enter hours, and minutes from 0 to 59.');d.sleep=h||m?(h+m/60).toFixed(4):'';return save('d-'+d.date,d)}
   if(a.add=='steps'){d.steps=+v('steps');return save('d-'+d.date,d)}
   if(a.add=='scale'){d.bw=v('bc_w');d.bc=Object.fromEntries(BC.map(([k])=>[k,+v('bc_'+k)]).filter(x=>x[1]));return save('d-'+d.date,d)}
   if(a.add=='restore'){
@@ -474,6 +486,7 @@ document.addEventListener('click',e=>{
   if(a.add=='cnew'){const n=v('cnew');if(!n)return say('Type the exercise name.');cex=n;return setCfg({cores:[...(cfg().cores||CORE).filter(x=>x!=n),n]})}
   if(a.add=='crm'){const n=v('cex');cex='';return setCfg({cores:(cfg().cores||CORE).filter(x=>x!=n)})}
   if(a.add=='mnew'){const n=v('mnew');return n?setCfg({mobs:[...(cfg().mobs||MOB).filter(x=>x!=n),n]}):say('Type the stretch name.')}
+  if(a.add=='spot'){const u=v('splink');return !u||u.startsWith('https://open.spotify.com/')?setCfg({spotify:u}):say('Paste a link that starts with https://open.spotify.com/')}
   if(a.add=='file')return download();
   if(a.use){const [k,p]=a.use.split(',');return setCfg({kcal:k,p})}
   if(a.prog=='new'){const n=prompt('Name your program')?.trim();if(!n)return;day='Day 1';return setCfg({prog:n,programs:{...cfg().programs,[n]:cfg().programs?.[n]||{'Day 1':[]}}})}
@@ -520,7 +533,7 @@ document.addEventListener('click',e=>{
     ALL.forEach(([k])=>item[k]=+(item[k]*q).toFixed(2));Object.assign(item,{qty:q,amount:+v('amt')||0,unit:u,g:(+v('amt')||0)*size,serving:per100?.serving||0});per100=null;
     if(editFood?.date==d.date)d.food[editFood.i]=item;else d.food.push(item);editFood=null}
   else if(a.add=='target')return setCfg(Object.fromEntries(ALL.map(([k])=>[k,v('t_'+k)])));
-  else if(a.add=='day'){d.water=v('water');d.sleep=v('sleep');}
+  else if(a.add=='day'){d.water=v('water');}
   else if(a.add=='bw')d.bw=v('bw');
   else return;
   save('d-'+d.date,d);
@@ -553,9 +566,11 @@ document.addEventListener('touchstart',e=>{touch=e.touches.length==1&&!e.target.
 document.addEventListener('touchend',e=>{
   if(!touch)return;const dx=e.changedTouches[0].clientX-touch.clientX,dy=e.changedTouches[0].clientY-touch.clientY;touch=null;
   if(Math.abs(dx)<70||Math.abs(dx)<2*Math.abs(dy))return;
-  const tabs=['Today','Train','Core','Food','Progress','Notes'],next=tabs[tabs.indexOf(tab)+(dx<0?1:-1)];
+  const tabs=['Today','Train','Core','Food','Progress','Body','Notes'],next=tabs[tabs.indexOf(tab)+(dx<0?1:-1)];
   if(next){tab=next;render();scrollTo(0,0)}
 },{passive:true});
 start();
+const awake=()=>{if(document.visibilityState=='visible'&&(!lock||lock.released))navigator.wakeLock?.request('screen').then(l=>{lock=l},()=>{})};
+document.addEventListener('visibilitychange',awake);document.addEventListener('click',awake);awake();
 navigator.serviceWorker?.register('sw.js').catch(()=>{});
 </script></body></html>
