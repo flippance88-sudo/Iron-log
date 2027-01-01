@@ -32,7 +32,7 @@ progress{width:100%;height:8px;accent-color:var(--blue)}svg{width:100%;height:13
 .muscle{font-size:27px;font-weight:700;color:#c2410c;text-transform:uppercase;margin:18px 0 6px}
 @media(prefers-color-scheme:dark){.muscle{color:#fb923c}}
 </style></head><body><main>
-<h1>Iron Log</h1><small class="mute">Version 2</small>
+<h1>Iron Log</h1><small class="mute">Version 4</small>
 <p id="status" class="mute" role="status">Loading your log…</p>
 <nav></nav>
 <label>Date<input type="date" id="date"></label>
@@ -186,6 +186,49 @@ function spotify(){
   return `<section>${ok?`<a href="${esc(u)}" target="_blank" rel="noopener" style="display:block;text-align:center;background:#1db954;color:#000;font-weight:600;border-radius:12px;padding:14px;text-decoration:none">🎵 Open my gym playlist</a>`:''}
   <details ${ok?'':'open'}><summary>${ok?'Change playlist':'Add your Spotify playlist'}</summary>${field('splink','Paste the playlist link','type="url"',u)}<p><button data-add="spot">Save link</button></p></details></section>`;
 }
+function workout(d){
+  if(done!=d.date||!d.sets.length)return '';
+  const first=Math.min(...d.sets.map(x=>x.t||Infinity)),mins=d.fin&&isFinite(first)?Math.max(0,Math.round((d.fin-first)/6e4)):null;
+  const li=(a,b)=>`<li><span>${a}</span><b>${b}</b></li>`,bests=d.sets.filter(x=>x.pr);
+  return `<section><h2>Workout complete 💪</h2><ul>${li('Sets',d.sets.length)}${li('Exercises',new Set(d.sets.map(x=>x.ex)).size)}${li('Volume',Math.round(d.sets.reduce((t,x)=>t+x.kg*x.reps,0))+' kg')}${mins==null?'':li('Time from first set',mins+' min')}
+  ${MUS.map(m=>{const c=d.sets.filter(x=>musOf(x.ex)==m).length;return c?li(m,c+' sets'):''}).join('')}</ul>
+  <p><b>${bests.length?'New bests: '+esc(bests.map(x=>x.ex+' '+x.kg+' kg × '+x.reps).join(', ')):'No new bests this time.'}</b></p><button data-add="closesum">Close</button></section>`;
+}
+function calendar(){
+  const m=date().slice(0,7),first=new Date(m+'-01T12:00'),len=new Date(first.getFullYear(),first.getMonth()+1,0).getDate(),trained=k=>docs['d-'+k]?.sets?.length;
+  const mon=shift(iso(new Date()),-((new Date().getDay()+6)%7)),count=w=>[0,1,2,3,4,5,6].filter(i=>trained(shift(mon,i-7*w))).length;
+  let streak=count(0)>=3?1:0,w=1;while(count(w)>=3){streak++;w++}
+  let cells='<span></span>'.repeat((first.getDay()+6)%7);
+  for(let i=1;i<=len;i++){const k=m+'-'+String(i).padStart(2,'0');cells+=`<button data-cal="${k}" style="min-height:38px;padding:0;${trained(k)?'background:var(--blue);color:var(--on);':''}${k==date()?'outline:2px solid var(--ink)':''}">${i}</button>`}
+  return `<section><h2>Training calendar</h2><p>🔥 <b>${streak} week streak</b> <span class="mute">(3 or more workouts a week)</span></p>
+  <div class="row"><button data-cal="${shift(m+'-01',-1)}">‹ Earlier</button><b style="text-align:center">${first.toLocaleDateString('en-GB',{month:'long',year:'numeric'})}</b><button data-cal="${shift(m+'-01',len)}">Later ›</button></div>
+  <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px;text-align:center">${['M','T','W','T','F','S','S'].map(x=>`<small class="mute">${x}</small>`).join('')}${cells}</div></section>`;
+}
+function muscleMap(){
+  const c={};week(0).forEach(x=>x.sets.forEach(y=>{const m=musOf(y.ex);c[m]=(c[m]||0)+1}));
+  const part=(m,x,y,w,h)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7" fill="${c[m]?'#f97316':'var(--line)'}" opacity="${c[m]?Math.min(1,.35+c[m]/15):1}"><title>${m}: ${c[m]||0} sets</title></rect>`;
+  const both=(m,x,y,w,h,o)=>part(m,o+x,y,w,h)+part(m,o+100-x-w,y,w,h);
+  const body=o=>`<circle cx="${o+50}" cy="18" r="13" fill="var(--line)"/>`+both('Shoulders',13,35,17,16,o)+both('Calves',32,177,15,46,o);
+  const front=body(0)+both('Chest',31,37,18,24,0)+both('Biceps',13,53,13,32,0)+part('Abs',37,64,26,43)+both('Quads',30,112,19,62,0);
+  const back=body(110)+part('Back',141,36,38,62)+both('Triceps',13,53,13,32,110)+both('Glutes',31,101,19,24,110)+both('Hamstrings',30,128,19,46,110);
+  return `<section><h2>Muscles trained this week</h2><svg viewBox="0 0 210 245" style="height:300px" role="img" aria-label="Muscle map">${front}${back}<text x="50" y="240" text-anchor="middle" fill="var(--mute)" font-size="11">Front</text><text x="160" y="240" text-anchor="middle" fill="var(--mute)" font-size="11">Back</text></svg>
+  <p>${MUS.filter(m=>m!='Other').map(m=>m+' '+(c[m]||0)).join(' · ')}</p></section>`;
+}
+function recap(){
+  const m=date().slice(0,7),mine=days().filter(x=>x.date.startsWith(m)),sets=mine.flatMap(x=>x.sets),before=days().filter(x=>x.date<m).flatMap(x=>x.sets),bw=mine.filter(x=>+x.bw);
+  const best=(l,n)=>Math.max(0,...l.filter(x=>x.ex==n).map(e1));
+  const gains=[...new Set(sets.map(x=>x.ex))].map(n=>({n,g:best(before,n)?best(sets,n)-best(before,n):0})).filter(x=>x.g>0).sort((a,b)=>b.g-a.g).slice(0,3);
+  const li=(a,b)=>`<li><span>${a}</span><b>${b}</b></li>`;
+  return `<section><h2>Monthly recap</h2><ul>${li('Workouts',mine.filter(x=>x.sets.length).length)}${li('Sets',sets.length)}${li('Volume',Math.round(sets.reduce((t,x)=>t+x.kg*x.reps,0))+' kg')}${li('Bodyweight change',bw.length>1?(bw.at(-1).bw-bw[0].bw).toFixed(1)+' kg':'–')}
+  ${gains.map(x=>li('📈 '+esc(x.n),'+'+x.g.toFixed(1)+' kg est. max')).join('')}</ul></section>`;
+}
+const THEMES={'':'Default','#15803d':'Green','#c62828':'Red','#7c3aed':'Purple','#c2410c':'Orange'};
+const themePick=()=>`<section><label>App colour<select id="theme">${Object.entries(THEMES).map(([k,n])=>`<option value="${k}" ${k==(cfg().theme||'')?'selected':''}>${n}</option>`).join('')}</select></label></section>`;
+function party(){
+  [660,880,1320].forEach((f,i)=>beep(f,.18,i*.18));
+  for(let i=0;i<60;i++){const p=document.createElement('i');p.style.cssText=`position:fixed;top:-10px;left:${Math.random()*100}vw;width:8px;height:14px;z-index:20;pointer-events:none;background:hsl(${i*37},90%,55%)`;document.body.append(p);
+    p.animate([{transform:'none'},{transform:`translate(${Math.random()*80-40}px,105vh) rotate(${Math.random()*720}deg)`}],{duration:1500+Math.random()*1500,fill:'forwards'}).onfinish=()=>p.remove()}
+}
 function today(d){
   const t=cfg(),sum=k=>Math.round(d.food.reduce((a,f)=>a+(f[k]||0),0));
   const li=(n,v)=>`<li><span>${n}</span><b>${esc(v)}</b></li>`,of=(v,g)=>g?v+' of '+g:v;
@@ -259,7 +302,7 @@ async function photos(){
     const h=[];for(const k of pick)h.push(`<figure style="margin:0;flex:1"><img style="width:100%" src="${await store('readonly',o=>o.get(k))}" alt="${k}"><figcaption>${k}</figcaption></figure>`);
     $('#pics').innerHTML=h.join('')}catch(e){}
 }
-let editSet=null,cex='',pose='Front',kind='Working',metric='e1',found=[];
+let done='',editSet=null,cex='',pose='Front',kind='Working',metric='e1',found=[];
 const photoSection=()=>`<section><h2>Progress photos</h2><label>View<select id="pose">${['Front','Side','Back'].map(p=>`<option ${p==pose?'selected':''}>${p}</option>`).join('')}</select></label><label>Add a photo for the date at the top<input type="file" id="photo" accept="image/*"></label><div class="row" id="pics"></div><p class="mute">Shows your first and latest. Photos stay on this phone and aren’t in the backup.</p></section>`;
 function download(){
   docs.settings={...docs.settings,backupAt:iso(new Date())};try{localStorage.setItem('ironlog',JSON.stringify(docs))}catch(e){}
@@ -399,7 +442,7 @@ function chart(pts,unit){
 function render(){
   $('nav').innerHTML=['Today','Train','Core','Food','Progress','Body','Notes'].map(t=>`<button data-tab="${t}" aria-pressed="${t==tab}"><span aria-hidden="true">${{Today:'🏠',Train:'🏋️',Core:'🧘',Food:'🍽️',Progress:'📈',Body:'⚖️',Notes:'📝'}[t]}</span>${t}</button>`).join('');
   const d=get(),off=ready?'':'disabled';let h='';
-  if(tab=='Today')h=today(d)+aiSection();
+  if(tab=='Today')h=today(d)+aiSection()+themePick();
   else if(tab=='Core')h=coreTab(d);
   else if(tab=='Notes')h=notes(d);
   else if(tab=='Train'){
@@ -411,7 +454,7 @@ function render(){
     <label>Exercise<select id="ex">${MUS.map(m=>{const g=exOf(day).filter(e=>musOf(e)==m);return g.length?`<optgroup label="${m}">${g.map(e=>`<option ${e==ex?'selected':''}>${esc(e)}</option>`).join('')}</optgroup>`:''}).join('')}</select></label>
     <p class="mute">${prev?'Last time: '+prev.sets.filter(s=>s.ex==ex).map(s=>s.kg+' kg × '+s.reps+(s.note?' ('+esc(s.note)+')':'')).join(', '):'First session for this one.'}</p><p>Target: ${rule(ex).lo}–${rule(ex).hi} reps, ${rule(ex).rest/60} min rest</p><p><b>${target(prev)}</b></p><label>Muscle worked<select id="mus">${MUS.map(m=>`<option ${m==musOf(ex)?'selected':''}>${m}</option>`).join('')}</select></label>
     <div class="row">${field('kg','Weight (kg)',undefined,last?.kg??'')}${field('reps','Reps',undefined,last?.reps??'')}${field('rir','Reps in reserve')}</div>
-    <label>Set type<select id="kind">${['Working','Warm-up','Drop set','Superset'].map(k=>`<option ${k==kind?'selected':''}>${k}</option>`).join('')}</select></label><p><button class="go" data-add="set" ${off}>Add set</button></p>
+    <label>Set type<select id="kind">${['Working','Warm-up','Drop set','Superset'].map(k=>`<option ${k==kind?'selected':''}>${k}</option>`).join('')}</select></label><p><button class="go" data-add="set" ${off}>Add set</button></p><p class="row"><button data-add="repeat" ${off}>↻ Repeat last set</button><button data-add="finish" ${off}>🏁 Finish workout</button></p>
     ${d.warm?.length?'<p class="mute">Warm-ups (not counted)</p>'+list(d.warm,'warm',s=>`${s.ex}: ${s.kg} kg × ${s.reps}`):''}
     ${MUS.filter(m=>d.sets.some(x=>musOf(x.ex)==m)).map(m=>`<h2 class="muscle">${m} (${d.sets.filter(x=>musOf(x.ex)==m).length} sets)</h2>`+list(d.sets,'sets',s=>`Set ${d.sets.filter(y=>y.ex==s.ex).indexOf(s)+1} · ${s.ex}: ${s.kg} kg × ${s.reps}${s.rir!==''?' ('+s.rir+' RIR)':''}${s.pr?' · new best':''}${s.type?' · '+s.type:''}`,x=>musOf(x.ex)==m)).join('')}</section>
     <section><h2>Add your own exercise</h2>${field('newex','Name (added to '+esc(day)+')','type="text"')}<label>Muscle group<select id="newmus">${MUS.map(m=>`<option>${m}</option>`).join('')}</select></label><p><button data-add="ex" ${off}>Add exercise</button></p>
@@ -445,8 +488,9 @@ function render(){
     const bodyHtml=`<section><h2>Bodyweight</h2><div class="row">${field('bw','Weight on this date (kg)',undefined,d.bw)}<button class="go" data-add="bw" ${off}>Save weight</button></div>${chart(days().filter(x=>+x.bw).map(x=>[x.date,+x.bw]),'kg')}</section>`+stepsSection()+sleepSection()+body()+extra('body')+photoSection();
     h=tab=='Body'?bodyHtml:h+extra('lifts');
   }
-  if(tab=='Progress')h=nextPlan()+h;
-  if(tab=='Train')h=editForm(d)+spotify()+h;
+  if(tab=='Progress')h=nextPlan()+muscleMap()+calendar()+recap()+h;
+  const th=cfg().theme,root=document.documentElement?.style;if(root){th?root.setProperty('--blue',th):root.removeProperty('--blue');th?root.setProperty('--on','#fff'):root.removeProperty('--on')}
+  if(tab=='Train')h=workout(d)+editForm(d)+spotify()+h;
   $('#view').innerHTML=h+(tab=='Train'?trainExtra():'');
   if(tab=='Body'&&window.indexedDB)photos();
 }
@@ -487,6 +531,14 @@ document.addEventListener('click',e=>{
   if(a.add=='crm'){const n=v('cex');cex='';return setCfg({cores:(cfg().cores||CORE).filter(x=>x!=n)})}
   if(a.add=='mnew'){const n=v('mnew');return n?setCfg({mobs:[...(cfg().mobs||MOB).filter(x=>x!=n),n]}):say('Type the stretch name.')}
   if(a.add=='spot'){const u=v('splink');return !u||u.startsWith('https://open.spotify.com/')?setCfg({spotify:u}):say('Paste a link that starts with https://open.spotify.com/')}
+  if(a.add=='repeat'){
+    const x=d.sets.filter(y=>y.ex==ex).at(-1);if(!x)return say('Log one set of this exercise first.');
+    const n={...x,t:Date.now()};delete n.pr;delete n.note;d.sets.push(n);
+    if(rule(ex).rest&&x.type!='Drop set'&&x.type!='Superset'){wake();lastBeep=0;end=Date.now()+rule(ex).rest*1000;$('#rest').hidden=false}
+    return save('d-'+d.date,d)}
+  if(a.add=='finish'){if(!d.sets.length)return say('Log a set first.');done=d.date;end=0;$('#rest').hidden=true;if(!d.fin&&d.date==iso(new Date()))d.fin=Date.now();save('d-'+d.date,d);return scrollTo(0,0)}
+  if(a.add=='closesum'){done='';return render()}
+  if(a.cal){$('#date').value=a.cal;return render()}
   if(a.add=='file')return download();
   if(a.use){const [k,p]=a.use.split(',');return setCfg({kcal:k,p})}
   if(a.prog=='new'){const n=prompt('Name your program')?.trim();if(!n)return;day='Day 1';return setCfg({prog:n,programs:{...cfg().programs,[n]:cfg().programs?.[n]||{'Day 1':[]}}})}
@@ -528,7 +580,7 @@ document.addEventListener('click',e=>{
   else if(a.add=='copy'){const p=days().filter(x=>x.date<d.date&&x.food.length).at(-1);if(!p)return say('No earlier food to copy.');d.food.push(...p.food)}
   else if(a.add=='meas')d.m=Object.fromEntries(MEAS.map(([k])=>[k,v('m_'+k)]));
   else if(a.del){d[a.del].splice(+a.i,1)}
-  else if(a.add=='set'){if(!v('reps')||!v('kg'))return say('Enter weight and reps (0 kg for bodyweight).');const n={ex,kg:+v('kg'),reps:+v('reps'),rir:v('rir')},was=days().flatMap(x=>x.sets).filter(x=>x.ex==ex).map(e1);n.pr=was.length>0&&e1(n)>Math.max(...was);if(kind=='Warm-up'){delete n.pr;(d.warm||=[]).push(n)}else{if(kind!='Working')n.type=kind;d.sets.push(n)}if(!ex)return say('Add an exercise first.');if(rule(ex).rest&&kind!='Superset'&&kind!='Drop set'){wake();lastBeep=0;end=Date.now()+rule(ex).rest*1000;$('#rest').hidden=false}}
+  else if(a.add=='set'){if(!v('reps')||!v('kg'))return say('Enter weight and reps (0 kg for bodyweight).');const n={t:Date.now(),ex,kg:+v('kg'),reps:+v('reps'),rir:v('rir')},was=days().flatMap(x=>x.sets).filter(x=>x.ex==ex).map(e1);n.pr=was.length>0&&e1(n)>Math.max(...was);if(kind=='Warm-up'){delete n.pr;(d.warm||=[]).push(n)}else{if(kind!='Working')n.type=kind;d.sets.push(n)}if(!ex)return say('Add an exercise first.');if(n.pr&&kind!='Warm-up'){wake();party()}if(rule(ex).rest&&kind!='Superset'&&kind!='Drop set'){wake();lastBeep=0;end=Date.now()+rule(ex).rest*1000;$('#rest').hidden=false}}
   else if(a.add=='food'){if(!v('name'))return say('Name the food first.');const item=({name:v('name'),slot,code:v('code'),...Object.fromEntries(ALL.map(([k])=>[k,+v('n_'+k)]))});const q=+v('qty')||1,u=v('unit'),size=u=='serving'?per100?.serving||0:UNITS[u];
     ALL.forEach(([k])=>item[k]=+(item[k]*q).toFixed(2));Object.assign(item,{qty:q,amount:+v('amt')||0,unit:u,g:(+v('amt')||0)*size,serving:per100?.serving||0});per100=null;
     if(editFood?.date==d.date)d.food[editFood.i]=item;else d.food.push(item);editFood=null}
@@ -540,7 +592,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('change',e=>{
   const t=e.target;
-  if(['age','ht','sex','act'].includes(t.id)){if(ready)setCfg({[t.id]:t.id=='sex'?t.value:+t.value})}else if(t.id=='sleepcsv'){t.files[0]?.text().then(x=>{let m;try{m=sleepImport(x)}catch(e){m='Couldn’t save the import.'}render();say(m)})}else if(t.id=='cex'){cex=t.value;render()}else if(t.className=='quick'){const f=window.seen?.[t.value];if(f){load(f);$('#code').value=f.code||'';say('Filled in. Check it, then tap Add food.')}}else if(t.dataset.mob&&ready){const d=get();d.mob=(d.mob||[]).filter(n=>n!=t.dataset.mob);if(t.checked)d.mob.push(t.dataset.mob);save('d-'+d.date,d)}else if(t.id=='kind')kind=t.value;else if(t.id=='metric'){metric=t.value;render()}else if(t.id=='prog')setCfg({prog:t.value});else if(t.id=='pt'||t.id=='pb')plates();else if(t.id=='pose'){pose=t.value;photos()}else if(t.id=='photo'){if(t.files[0])addPhoto(t.files[0])}else if(t.id=='bfile'){t.files[0]?.text().then(x=>{try{const o=JSON.parse(x);if(!Object.keys(o).every(k=>k=='settings'||/^d-\d{4}-\d\d-\d\d$/.test(k)))throw 0;docs={...docs,...o};localStorage.setItem('ironlog',JSON.stringify(docs));render();say('Backup restored')}catch(e){say('That file couldn’t be restored.')}})}else if(t.id=='goal')setCfg({goal:t.value,rate:GOALS[t.value][1]});else if(t.id=='rate')setCfg({rate:+t.value});else if(t.id=='shealth'){t.files[0]?.text().then(x=>{let m;try{m=samsung(x)}catch(e){m='Couldn’t save the import.'}render();say(m)})}else if(t.id=='csv'){t.files[0]?.text().then(x=>{let m;try{m=fitdays(x)}catch(e){m='Couldn’t save the import.'}render();say(m)})}else if(t.id=='bcSel'){bcSel=t.value;render()}else if(t.id=='scan'){if(t.files[0])scan(t.files[0])}else if(t.id=='amt'||t.id=='unit')scale();else if(t.id=='code')lookup(t.value.trim());else if(t.id=='slot')slot=t.value;else if(t.id=='mus'){if(ready)setCfg({mus:{...cfg().mus,[ex]:t.value}})}else if(t.id=='mSel'){mSel=t.value;render()}else if(t.id=='ex'){ex=t.value;render()}else if(t.id=='chartEx'){chartEx=t.value;render()}else if(t.id=='date')render();
+  if(['age','ht','sex','act'].includes(t.id)){if(ready)setCfg({[t.id]:t.id=='sex'?t.value:+t.value})}else if(t.id=='sleepcsv'){t.files[0]?.text().then(x=>{let m;try{m=sleepImport(x)}catch(e){m='Couldn’t save the import.'}render();say(m)})}else if(t.id=='cex'){cex=t.value;render()}else if(t.className=='quick'){const f=window.seen?.[t.value];if(f){load(f);$('#code').value=f.code||'';say('Filled in. Check it, then tap Add food.')}}else if(t.dataset.mob&&ready){const d=get();d.mob=(d.mob||[]).filter(n=>n!=t.dataset.mob);if(t.checked)d.mob.push(t.dataset.mob);save('d-'+d.date,d)}else if(t.id=='theme')setCfg({theme:t.value});else if(t.id=='kind')kind=t.value;else if(t.id=='metric'){metric=t.value;render()}else if(t.id=='prog')setCfg({prog:t.value});else if(t.id=='pt'||t.id=='pb')plates();else if(t.id=='pose'){pose=t.value;photos()}else if(t.id=='photo'){if(t.files[0])addPhoto(t.files[0])}else if(t.id=='bfile'){t.files[0]?.text().then(x=>{try{const o=JSON.parse(x);if(!Object.keys(o).every(k=>k=='settings'||/^d-\d{4}-\d\d-\d\d$/.test(k)))throw 0;docs={...docs,...o};localStorage.setItem('ironlog',JSON.stringify(docs));render();say('Backup restored')}catch(e){say('That file couldn’t be restored.')}})}else if(t.id=='goal')setCfg({goal:t.value,rate:GOALS[t.value][1]});else if(t.id=='rate')setCfg({rate:+t.value});else if(t.id=='shealth'){t.files[0]?.text().then(x=>{let m;try{m=samsung(x)}catch(e){m='Couldn’t save the import.'}render();say(m)})}else if(t.id=='csv'){t.files[0]?.text().then(x=>{let m;try{m=fitdays(x)}catch(e){m='Couldn’t save the import.'}render();say(m)})}else if(t.id=='bcSel'){bcSel=t.value;render()}else if(t.id=='scan'){if(t.files[0])scan(t.files[0])}else if(t.id=='amt'||t.id=='unit')scale();else if(t.id=='code')lookup(t.value.trim());else if(t.id=='slot')slot=t.value;else if(t.id=='mus'){if(ready)setCfg({mus:{...cfg().mus,[ex]:t.value}})}else if(t.id=='mSel'){mSel=t.value;render()}else if(t.id=='ex'){ex=t.value;render()}else if(t.id=='chartEx'){chartEx=t.value;render()}else if(t.id=='date')render();
   else if(t.id=='name'&&window.seen?.[t.value]){load(seen[t.value])}
   else if(t.dataset.supp&&ready){const d=get();d.supps=(d.supps||[]).filter(n=>n!=t.dataset.supp);if(t.checked)d.supps.push(t.dataset.supp);save('d-'+d.date,d)}
 });
